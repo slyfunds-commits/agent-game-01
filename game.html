@@ -89,7 +89,10 @@ function spawnShield() {
   pickups.push({ x: 70 + rng() * (W - 140), y: -60, r: 34, speed: 7 });
 }
 
-/* ---------- autopilot: reactive steering, a pure function of game state ---------- */
+/* ---------- autopilot: reactive steering, a pure function of game state ----------
+   1. Dodge the nearest rock in the ship's lane. 2. With no threat near, chase
+   the nearest star or shield above the ship — the bot plays for pickups, like
+   a human would, which is what makes the attract-mode footage worth watching. */
 function botSteer() {
   let threat = null, threatDist = 1e9;
   for (const a of asteroids) {
@@ -98,11 +101,27 @@ function botSteer() {
       if (dy < threatDist) { threatDist = dy; threat = a; }
     }
   }
-  if (!threat) { targetX = W / 2; return; }
-  const leftRoom = threat.x - 60, rightRoom = W - 60 - threat.x;
-  targetX = leftRoom > rightRoom
-    ? Math.max(70, threat.x - threat.r - 130)
-    : Math.min(W - 70, threat.x + threat.r + 130);
+  if (threat) {
+    const leftRoom = threat.x - 60, rightRoom = W - 60 - threat.x;
+    targetX = leftRoom > rightRoom
+      ? Math.max(70, threat.x - threat.r - 130)
+      : Math.min(W - 70, threat.x + threat.r + 130);
+    return;
+  }
+  let pick = null, pickDist = 1e9;
+  for (const s of stars) {
+    const dy = SHIP_Y - s.y;
+    if (dy > 0 && dy < 600 && Math.abs(s.x - shipX) < 400 && dy < pickDist) {
+      pickDist = dy; pick = s;
+    }
+  }
+  for (const p of pickups) {
+    const dy = SHIP_Y - p.y;
+    if (dy > 0 && dy < 600 && Math.abs(p.x - shipX) < 400 && dy < pickDist) {
+      pickDist = dy; pick = p;
+    }
+  }
+  targetX = pick ? pick.x : W / 2;
 }
 
 /* ---------- update: one fixed tick ---------- */
